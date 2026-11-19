@@ -148,7 +148,6 @@ class _OnboardingScaffoldState extends State<OnboardingScaffold> {
                 ),
               ),
 
-              // زر التالي أو ابدأ (Next/Start) على اليمين
               ElevatedButton(
                 onPressed: _nextPage,
                 style: ElevatedButton.styleFrom(
