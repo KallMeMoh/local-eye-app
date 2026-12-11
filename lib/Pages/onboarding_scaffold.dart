@@ -4,6 +4,7 @@ import 'package:local_eye/Pages/home_page.dart';
 import 'first_observation_page.dart';
 import 'second_observation_page.dart';
 import 'third_observation_page.dart';
+import 'scan_page.dart';
 
 class OnboardingScaffold extends StatefulWidget {
   final int initialIndex;
@@ -32,7 +33,7 @@ class _OnboardingScaffoldState extends State<OnboardingScaffold> {
     } else {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const HomePage()),
+        MaterialPageRoute(builder: (context) => const ScanPage()),
       );
     }
   }
@@ -49,7 +50,7 @@ class _OnboardingScaffoldState extends State<OnboardingScaffold> {
   void _skip() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (context) => const HomePage()),
+      MaterialPageRoute(builder: (context) => const ScanPage()),
     );
   }
 
@@ -148,7 +149,6 @@ class _OnboardingScaffoldState extends State<OnboardingScaffold> {
                 ),
               ),
 
-              // زر التالي أو ابدأ (Next/Start) على اليمين
               ElevatedButton(
                 onPressed: _nextPage,
                 style: ElevatedButton.styleFrom(
