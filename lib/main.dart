@@ -9,8 +9,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final prefs = await SharedPreferences.getInstance();
-  final String? cameraIp = prefs.getString('camera_ip');
-  final bool isPaired = cameraIp != null && cameraIp.isNotEmpty;
+  final cameraUrl = prefs.getString('camera_url');
+  final token = prefs.getString('token');
+  final isPaired = (cameraUrl?.isNotEmpty ?? false) && (token?.isNotEmpty ?? false);
 
   runApp(MyApp(isPaired: isPaired));
 }

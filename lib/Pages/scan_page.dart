@@ -3,38 +3,47 @@ import 'package:http/http.dart' as http;
 import 'package:local_eye/Pages/home_page.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 // import 'register_page.dart';
+
+class CameraInviteData {
+  final String baseUrl;
+  final String token;
+
+  const CameraInviteData({required this.baseUrl, required this.token});
+}
 
 class _CameraPairingHandler {
   static const String _healthEndpoint = '';
 
-  static String normalizeHost(String rawData) {
-    return rawData
-        .trim()
-        .replaceFirst(RegExp(r'^https?://'), '')
-        .replaceAll('/', '');
+  static CameraInviteData? parseInviteQr(String rawData) {
+    final uri = Uri.tryParse(rawData.trim());
+    if (uri == null || uri.host.isEmpty || !uri.query.contains('key=')) return null;
+    final token = uri.query.split('key=').last.trim();
+    if (token.isEmpty) return null;
+    
+    return CameraInviteData(baseUrl: uri.origin, token: token);
   }
 
-  static bool isValidIpFormat(String host) {
-    final ipRegex = RegExp(
-      r'^((25[0-5]|(2[0-4]|1\d|[1-9]|)\d)\.?\b){4}(:\d{1,5})?$',
-    );
-    return ipRegex.hasMatch(host);
-  }
+  // https://camera-serilnumber.local/invite?===key=sdyhujgyihtjy
 
-  static Future<bool> verifyCameraConnection(String host) async {
+  static Future<bool> verifyCameraConnection(
+    String baseUrl,
+    String token,
+  ) async {
     try {
-      final uri = Uri.parse('http://$host$_healthEndpoint');
-      final response = await http.get(uri).timeout(const Duration(seconds: 4));
-      return response.statusCode >= 200 && response.statusCode < 300;
+      final uri = Uri.parse('$baseUrl$_healthEndpoint');
+      final response = await http.get(uri, headers: {'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 60));
+      return response.statusCode == 200 && response.statusCode < 300;
     } catch (_) {
       return false;
     }
   }
 
-  static Future<void> saveCameraIp(String host) async {
+  static Future<void> saveUrlToken(String baseUrl, String token) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('camera_ip', host);
+    await prefs.setString('camera_url', baseUrl);
+    await prefs.setString('token', token);
   }
 }
 
@@ -63,27 +72,29 @@ class _ScanPageState extends State<ScanPage> {
 
     setState(() => _isBusy = true);
 
-    final host = _CameraPairingHandler.normalizeHost(rawValue);
-
-    if (!_CameraPairingHandler.isValidIpFormat(host)) {
-      _handleFailure('Invalid QR code. No valid camera IP found.');
+    final inviteData = _CameraPairingHandler.parseInviteQr(rawValue);
+    if (inviteData == null) {
+      _handleFailure('Invalid QR code. Missing camera URL or secret key.');
       return;
     }
 
-    final isConnected = await _CameraPairingHandler.verifyCameraConnection(host);
+    final isConnected = await _CameraPairingHandler.verifyCameraConnection(
+      inviteData.baseUrl,
+      inviteData.token,
+    );
     if (!isConnected) {
-      _handleFailure(
-        'Cannot reach camera at $host. Check your Wi-Fi connection.',
-      );
+      _handleFailure('Cannot reach camera at ${inviteData.baseUrl}. Check your Wi-Fi connection.');
       return;
     }
 
-    // فحص mounted قبل الحفظ حتى لا نخزن بيانات إذا خرج المستخدم أثناء الانتظار
     if (!mounted) return;
-    await _CameraPairingHandler.saveCameraIp(host);
+    await _CameraPairingHandler.saveUrlToken(
+      inviteData.baseUrl,
+      inviteData.token,
+    );
 
     if (!mounted) return;
-    _showSuccessDialog(host);
+    _showSuccessDialog(inviteData.baseUrl);
   }
 
   void _handleFailure(String errorMessage) {
@@ -100,7 +111,7 @@ class _ScanPageState extends State<ScanPage> {
     );
   }
 
-  void _showSuccessDialog(String connectedIp) {
+  void _showSuccessDialog(String connectedUrl) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -114,14 +125,21 @@ class _ScanPageState extends State<ScanPage> {
           children: [
             Text(
               'Camera Connected',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             SizedBox(width: 10),
-            Icon(Icons.check_circle_rounded, color: Color(0xFF1DE9B6), size: 28),
+            Icon(
+              Icons.check_circle_rounded,
+              color: Color(0xFF1DE9B6),
+              size: 28,
+            ),
           ],
         ),
         content: Text(
-          'Successfully paired with camera ($connectedIp). Continue to create your account.',
+          'Successfully paired with camera ($connectedUrl). Continue to create your account.',
           style: const TextStyle(color: Colors.white70, fontSize: 15),
         ),
         actions: [
@@ -191,10 +209,7 @@ class _ScanPageState extends State<ScanPage> {
       body: Stack(
         alignment: Alignment.center,
         children: [
-          MobileScanner(
-            controller: _scannerController,
-            onDetect: _onDetect,
-          ),
+          MobileScanner(controller: _scannerController, onDetect: _onDetect),
           _ScannerOverlay(isBusy: _isBusy),
         ],
       ),
